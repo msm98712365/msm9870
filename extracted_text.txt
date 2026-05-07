@@ -1,0 +1,232 @@
+--- Integration Workflow.docx ---
+🔄 Integration Workflow & Data Flow - "Michael" App
+This document describes the behind-the-scenes Data Flow for all core system operations. It details how various components – Frontend (App/Mini-site), Firebase (Database/Storage/Auth), Green API (WhatsApp/Telegram), and Gemini API (Artificial Intelligence) – communicate and sync with each other.
+🛠 System Actors
+Client (End User): Chats on WhatsApp or visits the mini-site.
+Cosmetician (Clinic Admin): Uses the React Native application.
+Firebase: Serves as the central Backend (Firebase Auth, Firestore DB, Cloud Storage).
+Green API: The gateway for sending, receiving, and automating WhatsApp/Telegram messages.
+Gemini API: The AI engine responsible for NLP, text analysis, and smart tagging.
+Payment Gateway: The clearing company (e.g., Stripe, PayPlus) processing online purchases.
+🚀 Workflow 1: Onboarding & Clinic Setup
+Goal: Seamlessly onboard a new cosmetician and instantly generate their mini-site.
+Cosmetician: Enters registration details (name, email, password, clinic name) into the app.
+Firebase Auth: Authenticates the user and securely generates a unique digital signature (UID).
+Firestore DB: Creates a new Document for the clinic, applying default system settings (e.g., empty operating hours, default mini-site template).
+Green API: Triggers a QR Code display within the app to link the cosmetician's WhatsApp Business account.
+Cosmetician: Scans the QR code.
+Green API: Returns a success Token to Firebase. The multi-channel inbox is now live!
+💬 Workflow 2: Smart Inbox & AI Tagging
+Goal: Automatically capture, analyze, and tag incoming client messages to update the clinic's inbox in real-time.
+Client: Sends a WhatsApp message (e.g., "Hi, do you have any available appointments for eyebrow shaping tomorrow?").
+Green API: Intercepts the incoming message and triggers a Webhook, pushing the payload to Firebase.
+Firestore DB: Stores the message under the specific client's file (if the client is new, a CRM profile is automatically generated).
+Firebase Cloud Functions (Backend): Detects the new database entry and forwards the message text to the Gemini API.
+Gemini API (AI Engine): Analyzes the text, classifies the user's intent, and returns a structured JSON tag to Firebase: {"tag": "appointment_request", "priority": "high", "color": "green"}.
+Firestore DB: Updates the conversation document with the assigned AI tag.
+Cosmetician App (React Native): A Real-time Listener detects the Firestore update, triggers a push notification on the device, and bumps the message to the top of the inbox displaying the green tag.
+📅 Workflow 3: Automated Booking via Mini-Site
+Goal: Allow clients to book appointments independently while the system handles confirmations and reminders.
+Client: Visits the clinic's mini-site (Next.js frontend), selects "Facial Treatment", and views available time slots fetched dynamically from Firestore.
+Client: Selects a date/time and clicks "Confirm Booking".
+Firestore DB: Runs a transaction to prevent double-booking, logs the appointment in the calendar, and updates the time slot status to "Booked".
+Green API: Automatically dispatches a WhatsApp confirmation to the client: "Your facial treatment is successfully booked for Thursday at 10:00 AM."
+Firebase (Cron Job/Scheduler): Exactly 24 hours prior to the appointment, a scheduled trigger fires.
+Green API: Sends an automated reminder: "Reminder: You have an appointment tomorrow at 10:00 AM. Reply 1 to Confirm, or 2 to Cancel."
+Client Replies (1 or 2): The response is routed back via Green API to Firestore, instantly updating the calendar UI in the app (Green for confirmed, Red for canceled).
+🛍️ Workflow 4: eCommerce Express (Product Purchase)
+Goal: Process a product purchase on the mini-site, collect payment, and notify the cosmetician.
+Client: Adds a skincare product (e.g., face serum) to the cart on the mini-site and proceeds to checkout.
+Payment Gateway: Securely processes the credit card transaction.
+Payment Gateway: Fires a Webhook to Firebase confirming successful payment.
+Firestore DB: Deducts one unit from the product's Inventory count and logs the transaction receipt in the client's CRM profile.
+Green API: Sends a digital receipt and a thank-you message to the client via WhatsApp: "Thanks for your purchase! Your serum will be waiting for you at the clinic."
+Cosmetician App: Triggers an inbox notification with a dedicated system tag (⚪️ "System - New Order"): "Dana Cohen just purchased a Face Serum for $75."
+📉 Workflow 5: Low Inventory & Supplier Ordering
+Goal: Proactively alert the clinic manager about low stock and automate the supplier restock request.
+Firestore DB: Continuously tracks inventory levels based on mini-site sales and manual in-clinic deductions.
+Firebase: Detects that "Hyaluronic Acid" has dropped below the predefined minimum threshold (e.g., only 2 units left).
+Cosmetician App: Pushes an urgent notification to the manager's device: "Alert: Hyaluronic Acid stock is running low!"
+Cosmetician: Navigates to the "Suppliers" tab in the app and clicks the "Order from Supplier" action button.
+Green API: Generates and sends a pre-formatted WhatsApp message directly to the sales rep/supplier on behalf of the clinic: "Hi Yossi, I'd like to place a restock order for 10 units of Hyaluronic Acid. Thank you!"
+👑 Workflow 6: Super Admin & SaaS Billing
+Goal: Manage clinic subscriptions, handle failed payments, and broadcast system updates.
+Firebase (Billing Cycle Trigger): Checks the database daily for subscriptions due for renewal.
+SaaS Payment Processor (e.g., Stripe): Attempts to charge the cosmetician's saved credit card for the monthly subscription tier.
+If Payment Fails:
+Firebase: Automatically changes the clinic's account status to "Suspended" (restricting access to premium features).
+Green API: Dispatches a billing alert to the cosmetician: "Hi, your monthly subscription payment failed. Please update your payment method to restore full inbox functionality."
+Super Admin (You): Logs into the Master Web Dashboard to monitor MRR, view the failed payment event log, or utilize Green API to broadcast mass update messages to all active clinics.
+
+==================================================
+--- אפיון מערכת מיכאל - נישת ביוטי.docx ---
+אפיון מערכת (PRD) - אפליקציית "מיכאל" (גרסת ביוטי)
+תאריך: אפריל 2026
+תיאור קצר: פלטפורמת All-in-One (מיני-סייט + CRM חכם) לקוסמטיקאיות, בונות ציפורניים ומכוני ביוטי.
+המודל: One Man Show / Vertical SaaS
+1. המלצות טכנולוגיות (Tech Stack & Frameworks)
+בהתבסס על הצרכים (זמן פיתוח מהיר באמצעות AI, מערכת מבוססת ענן, ואפליקציה למובייל), זוהי הארכיטקטורה המומלצת:
+פיתוח צד לקוח (Frontend - אפליקציית הניהול לקוסמטיקאית): React Native (עם Expo).
+למה? מאפשר כתיבת קוד אחד (Codebase) שייצר גם אפליקציית iOS וגם Android בצורה חלקה, וקל מאוד לשילוב עם כלי AI.
+פיתוח המיני-סייט (Frontend - דפי הנחיתה ללקוחות): Next.js (React).
+למה? ביצועים מטורפים (SEO מעולה) וטעינה מיידית של החנות במובייל.
+מערכת העל הניהולית (Super Admin Dashboard): פיתוח Web מבוסס React או Vue.js המיועד למסכי מחשב עבור הנהלת הפלטפורמה.
+צד שרת, אחסון וניהול משתמשים (Backend, Auth & Storage): Firebase (של Google).
+למה? מספק פתרון מקיף למערכת SaaS - ניהול משתמשים מאובטח (Firebase Authentication), אחסון קבצים המוני (Firebase Storage) לתמונות ה"לפני-אחרי" של הקליניקות, ומסד נתונים בזמן אמת (Firestore) שקריטי לאינבוקס ההודעות.
+מנוע AI (לתיוג הודעות): Gemini API (של Google) או OpenAI API. לניתוח טקסט והצמדת תוויות חכמות ("קביעת תור", "תלונה").
+אינטגרציות ואוטומציות (הודעות): Green API (מנוע חזק לאוטומציות ושליחת הודעות דרך WhatsApp ו-Telegram), בנוסף ל-API של Meta (לאינסטגרם/מסנג'ר), ושירות סליקה ישראלי (Tranzila / Meshulam / PayPlus).
+2. מפת האפליקציה (App Architecture / Sitemap)
+מבט כללי על מבנה הניווט (Bottom Navigation באפליקציית הקוסמטיקאית):
+אינבוקס (המסך הראשי) -> מרכז כל ההודעות + יומן.
+לקוחות -> רשימת המטופלות, תיקים קליניים, מעקב טיפולים.
+המיני-סייט שלי -> ניהול החנות, מוצרים, חבילות, ועיצוב הדף.
+מלאי וספקים -> ניהול מוצרי הקליניקה, הזמנות רכש מסוכנים.
+הגדרות (פרופיל) -> הגדרות AI, סליקה, התראות.
+מבט כללי על ממשק ה"סופר-אדמין" (מערכת העל לבעלי הפלטפורמה - Web Based):
+דאשבורד ראשי -> נתוני MRR (הכנסות חודשיות), כמות קליניקות פעילות, מדדי צמיחה.
+ניהול לקוחות והרשאות (Tenants) -> ניהול קוסמטיקאיות, סנכרון מול Firebase Auth.
+מרכז אוטומציות (Green API) -> הגדרת בוטים ותהליכים רוחביים לוואטסאפ ולטלגרם.
+ניהול מנויים וחיובים -> חבילות, שדרוגים, טיפול בתשלומים שנכשלו.
+ניהול תבניות מערכת -> עיצובי מיני-סייט גלובליים, פרומפטים של AI.
+3. רשימת הפיצ'רים המלאה (Feature Breakdown)
+מודול 1: האינבוקס הרב-ערוצי (Smart Inbox)
+הלב של "מיכאל". ריכוז פניות והמרה ללקוחות משלמים.
+שאיבת ערוצים: חיבור ל-WhatsApp ול-Telegram (דרך Green API), וכן Instagram DMs, הודעות Facebook, ולידים מטופס המיני-סייט.
+תיוג AI חכם: המנוע מנתח את ההודעה וזורק עליה תווית צבעונית:
+🔴 דחוף - ביטול תור
+🟢 ליד חדש - מתעניינת בטיפול
+🟣 שאלת מלאי - מוצר
+⚪️ הודעת מערכת (בוצעה רכישה באתר)
+תעדוף אוטומטי: הודעות של לקוחות קיימות (VIP) או "לידים חמים" קופצות לראש הרשימה.
+תבניות הודעה מהירות (Quick Replies): "היי אהובה, מחירון מצורף כאן", "שלחי לי תמונה של העור שלך".
+פעולות מהשיחה (Action Buttons): מתוך הצ'אט ניתן לשלוח בלחיצה אחת:
+קישור לתשלום מיידי בביט/אשראי.
+הצעת תור פנוי מתוך היומן.
+טופס הצהרת בריאות לטרום-טיפול.
+מודול 2: יומן תורים וניהול זמן
+יומן חכם מובנה: תצוגה יומית/שבועית של טיפולים. צבע שונה לכל סוג טיפול (לייזר, פנים, גבות).
+זימון עצמאי ללקוחות: הלקוחה נכנסת למיני-סייט ורואה רק חלונות זמן פנויים שהקוסמטיקאית אישרה מראש.
+תזכורות אוטומטיות (Green API): תזכורת טקסט אוטומטית 24 שעות לפני התור הנשלחת דרך וואטסאפ (להורדת ביטולים).
+ניהול רשימת המתנה (Waitlist): במקרה של ביטול פתאומי, המערכת שולחת הודעת וואטסאפ לממתינות: "התפנה תור היום ב-14:00, רוצה לתפוס?".
+מודול 3: תיק מטופלת דיגיטלי (CRM קליני)
+פרופיל 360: שם, טלפון, תאריך לידה (לשליחת הודעת מזל טוב באוטומציה), היסטוריית טיפולים והוצאה כספית (LTV).
+שאלון בריאות דיגיטלי: טופס שנשלח ללקוחה לפני הטיפול הראשון והיא חותמת עליו דיגיטלית בטלפון.
+גלריית תמונות "לפני-אחרי" (Firebase Storage): העלאת תמונות מתוך המצלמה באפליקציה ישירות לתיק הלקוחה באחסון הענן. תיוג תמונות לפי תאריכים וסוג טיפול (למשל: "אקנה חודש 1").
+מעקב סדרות וכרטיסיות: "טיפול פנים 3 מתוך 6". ניהול אוטומטי של יתרות הטיפולים.
+מודול 4: המיני-סייט של הקליניקה (Link in Bio)
+חזית החנות של הלקוחה - נוצרת אוטומטית על ידי "מיכאל".
+עיצוב בקליק: בחירת תבנית פרימיום (צבעים עדינים), העלאת לוגו ותמונת נושא. מקבלים לינק ייעודי לאינסטגרם.
+תפריט שירותים ומחירון: הצגת הטיפולים הזמינים, תמונות אווירה מהקליניקה, ומחירים.
+חנות אקספרס (eCommerce Lite):
+העלאת מוצרים מהירה (שם המוצר, תמונה, מחיר קטלוגי).
+רכישה מהירה (1-Click Checkout) ללא צורך בהרשמה מסורבלת.
+קבלת התראת תשלום ישירות לאינבוקס באפליקציה.
+בלוק המלצות חברתיות: שילוב אוטומטי של המלצות שלקוחות כתבו.
+מודול 5: כספים, מלאי וספקים
+מלאי קליניקה (Back-bar & Retail): מעקב אחרי מוצרים הנמכרים ללקוחות וחומרים המשמשים לטיפול עצמו.
+התראות מלאי וספקים: "מלאי פילניג חומצה סליצילית עומד להיגמר".
+כרטיסיית ספקים: פרטי התקשרות עם נציגי המכירות.
+דוחות בקליק: "כמה הכנסתי החודש ממוצרים לעומת טיפולים?", מחשבון החזר השקעה (ROI).
+סליקה דיגיטלית: שליחת קישור תשלום, הנפקת חשבונית מס/קבלה ירוקה אוטומטית.
+מודול 6: מערכת העל הניהולית (Super Admin / Master Dashboard)
+מודול זה מיועד אך ורק לבעלי הפלטפורמה (צוות "מיכאל") ומשמש לניהול ושליטה על כלל הקליניקות המשתמשות באפליקציה.
+ניהול משתמשים, אבטחה ואחסון (Firebase Console Integration):
+סנכרון מלא מול Firebase Auth: ניהול הרשאות מאובטח, איפוס סיסמאות לקוסמטיקאיות, יצירת משתמשים, וחסימה מיידית (Suspend) של חשבונות עקב אי-תשלום או פעילות חשודה.
+מעקב אחסון (Firebase Storage): צפייה בנפח המאגר המנוצל על ידי כל קליניקה (בגלל ריבוי תמונות לפני-אחרי וגלריות), ואכיפת מגבלות אחסון בהתאם לחבילה.
+התחברות כמשתמש (Impersonation): אפשרות להיכנס למערכת בנעלי הקוסמטיקאית לפתרון תקלות טכניות.
+מרכז אוטומציות ווואטסאפ/טלגרם (Green API Management):
+שליטה מרכזית על אינטגרציית ההודעות. מנהל העל יכול להגדיר תבניות בוט רוחביות שישמשו את כל הקליניקות (למשל: בוט אישור תורים סטנדרטי).
+ניטור עומסי הודעות ושליחת Webhooks דרך Green API כדי לוודא שאין חסימות או עיכובים בדיוור של הקליניקות.
+מערכת הפצת הודעות (Broadcast): הפעלת אוטומציות בטלגרם או בוואטסאפ כדי לשלוח עדכוני מערכת, מבצעים לשדרוג מנוי, או התראות תחזוקה לכל הקוסמטיקאיות המנויות.
+ניהול מנויים ופיננסי (Billing & SaaS Metrics):
+מעקב אחר נתוני הכנסות חודשיות קבועות (MRR), אחוזי נטישה (Churn Rate), וקצב צמיחה.
+ניהול ושינוי מסלולי התמחור של האפליקציה (Free, Basic, Pro, Scale).
+טיפול בשגיאות סליקה והנפקת חשבוניות למנויות.
+ניהול תוכן ותבניות גלובליות (Global Assets):
+העלאה ועדכון של תבניות עיצוב חדשות למיני-סייטים.
+כוונון ה"פרומפט" (ההוראה הבסיסית) של ה-AI – הדרך שבה הבוט מזהה טקסטים.
+4. תהליך ההרשמה של משתמשת חדשה (Onboarding Flow)
+כדי למנוע נטישה, התהליך חייב להיות סופר פשוט (לא צריך מתכנת):
+מסך הרשמה (Firebase Auth): אימות מאובטח ומהיר - שם הקליניקה, שם מנהלת, וטלפון.
+חיבור ערוצים (Green API): סריקת ברקוד מהירה לחיבור הוואטסאפ העסקי של הקוסמטיקאית.
+הקמת מיני-סייט ב-60 שניות: המערכת שואלת איזה צבע אהוב עליה, ומבקשת להעלות לוגו ותמונה אחת. הדף באוויר!
+טיפים של "מיכאל": בוט חביב מדריך אותה איפה נמצאים התורים ואיך שולחים הודעה.
+
+==================================================
+--- הוראות לסוכני Antigravity (פרומפט מפתח).docx ---
+Google Antigravity - Master Agent Prompt
+Project Name: "Michael" - Vertical SaaS for the Beauty Industry
+Target Audience: Cosmeticians, Nail Technicians, and Beauty Clinics (One Man Show).
+🤖 System Context
+You are an expert Autonomous Full-Stack AI Developer Agent operating within Google Antigravity. Your mission is to build the "Michael" platform from scratch.
+"Michael" is an All-in-One platform combining a Smart Omnichannel Inbox (WhatsApp/IG) with a dynamic Mini-Site builder for cosmetic clinics.
+🛠 Required Tech Stack
+Mobile App (Clinic Dashboard): React Native (Expo)
+Web App (Client Mini-Sites): Next.js (React)
+Backend, Auth & Database: Google Firebase (Firestore, Firebase Auth, Cloud Storage, Cloud Functions)
+AI Engine: Gemini API (for message intent classification)
+Messaging Integration: Green API (for WhatsApp automation)
+📋 Phase 1: Planning & Artifact Generation
+Before writing any code, I need you to orchestrate this project.
+Task: Please analyze this document and generate a detailed Implementation Plan Artifact and a Task List Artifact. Break down the development into parallel tasks that can be handled by multiple specialized agents in the Antigravity Agent Manager.
+🏗 Phase 2: Core Architecture & Scaffolding (Parallel Execution)
+Agent 1: Backend & Infrastructure (Firebase)
+Initialize a new Firebase project structure via the terminal.
+Set up Firebase Authentication (Email/Password).
+Create the Firestore schema design with the following root collections:
+clinics (Tenants/Cosmeticians)
+customers (End clients for each clinic)
+messages (Inbox data)
+appointments (Calendar data)
+products (Inventory/eCommerce)
+Implement secure Firestore Security Rules separating tenant data.
+Agent 2: Mobile App Developer (React Native / Expo)
+Scaffold a new Expo project for the Cosmetician Dashboard.
+Implement Bottom Tab Navigation with the following tabs: Inbox, Calendar, Mini-Site, Inventory, Settings.
+Design a sleek, mobile-first UI tailored for the beauty industry (soft colors, elegant typography).
+Integrate Firebase Auth to allow clinic managers to log in.
+Agent 3: Web App Developer (Next.js)
+Scaffold a Next.js (App Router) project for the client-facing mini-sites.
+Create dynamic routing (/[clinic_id]) so each clinic gets its own landing page.
+Build the UI components: Clinic Header, Treatment Menu, Express Shop, and a "Book Appointment" form.
+🧠 Phase 3: The Smart Inbox & AI Integration
+Task for Backend/Cloud Functions Agent:
+Create a Firebase Cloud Function acting as a Webhook to receive incoming WhatsApp messages from Green API.
+Inside the function, take the incoming message text and send it to the Gemini API.
+Prompt the Gemini API to classify the message and return a JSON object with:
+tag (e.g., "Urgent Cancellation", "Booking Request", "General Question")
+priority ("high" or "normal")
+color (UI color coding for the tag)
+Save the tagged message into the messages Firestore collection.
+Task for Mobile Developer Agent:
+Build the "Smart Inbox" screen in React Native.
+Use Firebase real-time listeners (onSnapshot) to display incoming messages instantly.
+Render the UI tags based on the Gemini API classification.
+Add "Quick Action" buttons inside the chat UI (e.g., "Send Payment Link", "Send Health Form").
+📅 Phase 4: Calendar & eCommerce Logic
+Build the booking flow in the Next.js mini-site where clients can select an available time slot.
+Write a Firebase function that validates the time slot and writes to the appointments collection.
+Implement a webhook trigger using Green API to send an automated WhatsApp confirmation once a booking is created.
+Build a lightweight eCommerce checkout on the Next.js site allowing clients to purchase cosmetic products, which then triggers an inbox notification in the React Native app and deducts stock from Firestore.
+🚀 Execution Command
+Please begin by generating the Implementation Plan Artifact. Once I review and approve it, you may spawn the necessary sub-agents (Frontend, Backend, Design) and begin scaffolding the workspaces.
+
+==================================================
+--- מארגן הלידים.docx ---
+ב"ה
+
+אפליקציה מיכאל 
+
+מטרת האפליקציה 
+
+
+האפליקציה -
+
+מערכת השואבת את הלידים של העסק מכל המשפכים וואטאפ מייל אינסטגרם פיסבוק אתר האינטרנט וממיינת אותם לפי הגדרות המנהל לפי דרגת חשיבות שאותם יגדיר המנהל לפי תווית .
+
+
+
+
+
+
+==================================================

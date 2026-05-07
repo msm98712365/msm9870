@@ -1,0 +1,44 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Helper function to check if user belongs to the clinic
+    function isClinicStaff(clinicId) {
+      return isAuthenticated() && request.auth.token.clinicId == clinicId;
+    }
+
+    // Clinics: Only staff can read/write their own clinic data
+    match /clinics/{clinicId} {
+      allow read, write: if isClinicStaff(clinicId);
+    }
+
+    // Customers: Only clinic staff can access their customers
+    match /customers/{customerId} {
+      allow read, write: if isAuthenticated() && resource.data.clinicId == request.auth.token.clinicId;
+      allow create: if isAuthenticated();
+    }
+
+    // Messages: Staff can read/write, system can write
+    match /messages/{messageId} {
+      allow read, write: if isAuthenticated() && resource.data.clinicId == request.auth.token.clinicId;
+      allow create: if true; // Webhooks will write here
+    }
+
+    // Appointments: Clients can read available slots and create bookings
+    match /appointments/{appointmentId} {
+      allow read: if true;
+      allow create: if true;
+      allow update, delete: if isAuthenticated() && resource.data.clinicId == request.auth.token.clinicId;
+    }
+
+    // Products: Public can read, staff can write
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if isAuthenticated() && resource.data.clinicId == request.auth.token.clinicId;
+    }
+  }
+}
